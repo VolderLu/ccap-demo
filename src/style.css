@@ -123,6 +123,17 @@ thead th { border-bottom: 1px solid #9fb0a7 !important; }
 .correct { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 10px 8px 14px; }
 .correct label { flex: 1 1 150px; }
 .correct p { margin: 0; width: 100%; }
+.editor { padding: 0 8px 8px; }
+.editor p { margin: 0 0 4px; }
+.editor small { display: block; font-size: 13px; color: var(--soft); }
+.editor .correct { padding: 4px 0; }
+.editor .correct .link { align-self: center; }
+.editor-acts { display: flex; gap: 16px; font-size: 14px; }
+.issue .editor { padding: 6px 0; }
+.picked { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.picked > p:first-child { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 4px; padding: 0 8px; font-weight: 600; }
+.picked > p small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.picked > .muted { padding: 0 8px; font-size: 13px; }
 
 /* 勾稽：報告、底稿、憑證三區 */
 .fit { height: 100dvh; display: flex; flex-direction: column; }

@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { go, useApp } from '../ctx.ts'
 import { Empty } from '../bits.tsx'
-import { CorrectForm } from '../CorrectForm.tsx'
-import { LOW_CONFIDENCE } from '../data.ts'
+import { FieldEditor } from '../FieldEditor.tsx'
 import { formatValue, readField, traceSources } from '../engine.ts'
 import { exportFile } from '../export.ts'
 import { cellText, dependents, directCell, REPORT_SUB, REPORT_TITLE, reportBlocks, type Part } from '../report.ts'
@@ -153,10 +152,6 @@ export function Trace({ arg, full, onFull }: { arg?: string; full: boolean; onFu
       {!max && shut.length < 2 && <button className="zoom" aria-expanded onClick={() => setShut([...shut, pane])}>收合<span className="sr">{title}</span></button>}
       <button className="zoom" aria-pressed={max === pane} onClick={() => setMax(max === pane ? null : pane)}>{max === pane ? '還原三區' : '放大'}<span className="sr">{title}</span></button></header>
   )
-  const low = hit && hit.field.confidence < LOW_CONFIDENCE && !(ref in s.overrides)
-  // 更正後仍核算不符時，保留表單讓稽核員再改
-  const retry = hit && ref in s.overrides && issues.some(i => i.ref === ref)
-
   return (
     <main className={`trio ${max ? `max-${max}` : ''}`} ref={root} style={layout}>
       <section className={cls('report')} data-pane="report" aria-label="報告">
@@ -217,15 +212,17 @@ export function Trace({ arg, full, onFull }: { arg?: string; full: boolean; onFu
         <div className={`doc-split ${listShut ? 'solo' : ''}`}>
           {!listShut && <div className="doc-list">
             {sources.length > 0 ? <>
+              {hit && <section className="picked" aria-label="選取的憑證欄位">
+                <p><span>{hit.voucher.title}<small>{hit.field.label}</small></span><b>{hit.value.toLocaleString('en-US')}</b></p>
+                <FieldEditor key={`${ref}-${s.version}`} refId={ref} />
+                {cell.formula && <p className="muted">底稿 {cell.addr} 由公式計算，只能更正來源憑證。</p>}
+              </section>}
               <h3>來源 {sources.length} 筆</h3>
               <ul className="src-list">{sources.map(r => {
                 const h = readField(r, s.overrides)!
-                return <li key={r}><button className={r === ref ? 'on' : ''} aria-pressed={r === ref} onClick={() => pick(cellId, r)}><span>{h.voucher.title}<small>{h.field.label}</small></span><b>{h.value.toLocaleString('en-US')}</b></button></li>
+                return <li key={r}><button className={r === ref ? 'on' : ''} aria-pressed={r === ref} onClick={() => pick(cellId, r)}><span>{h.voucher.title}<small>{h.field.label}{r in s.overrides && '，已處理'}</small></span><b>{h.value.toLocaleString('en-US')}</b></button></li>
               })}</ul>
             </> : <p className="muted">這一格沒有憑證可以對照。補件後會帶入並重算。</p>}
-            {low && <><p className="warn-text">手寫字跡可信度 {Math.round(hit.field.confidence * 100)}%，請看影像確認。</p><CorrectForm key={ref} refId={ref} /></>}
-            {retry && <><p className="warn-text">確認後的數值仍與總重減空重不符，請再檢查。</p><CorrectForm key={`${ref}-${s.version}`} refId={ref} /></>}
-            {ref && ref in s.overrides && !retry && <p className="ok-text">原辨識值 {hit!.field.ocr.toLocaleString('en-US')}，稽核員已更正。</p>}
           </div>}
           <div className="pane-body doc-body" ref={dBody}>
             {hit && <VoucherDoc voucher={hit.voucher} active={hit.field.key} showBoxes onField={k => { const id = directCell(wp, `${hit.voucher.id}.${k}`); if (id) pick(id) }} />}

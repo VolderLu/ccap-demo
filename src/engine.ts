@@ -156,27 +156,42 @@ export function cellsUsing(wp: Workpaper, ref: string): Cell[] {
   return [...wp.cells.values()].filter(c => traceSources(wp, c.id).includes(ref))
 }
 
-export type IssueId = 'ocr-net' | 'invoice-diff' | 'count-missing'
-export interface Issue { id: IssueId; title: string; detail: string; cell: string; ref?: string }
+export type IssueKind = 'ticket-net' | 'invoice-diff' | 'count-missing' | 'mismatch'
+/** id 含當下數值：數值一變，先前記錄的處理方式就不再適用 */
+export interface Issue { id: string; kind: IssueKind; title: string; detail: string; cell: string; ref?: string }
 
 /** 例外由規則計算得出，不是寫死的清單 */
 export function findIssues(wp: Workpaper): Issue[] {
   const issues: Issue[] = []
-  for (const s of SAMPLE_META) {
-    const r = SAMPLE_META.indexOf(s) + 2
-    const net = wp.cells.get(`W2!H${r}`)!, inv = wp.cells.get(`W2!I${r}`)!
+  const get = (id: string) => wp.cells.get(id)!
+  const text = (id: string) => formatValue(get(id))
+  const add = (kind: IssueKind, cell: string, key: string, title: string, detail: string, ref?: string) =>
+    issues.push({ id: `${kind}:${cell}:${key}`, kind, cell, title, detail, ref })
+
+  SAMPLE_META.forEach((s, i) => {
+    const r = i + 2
+    const net = get(`W2!H${r}`), inv = get(`W2!I${r}`)
+    const key = ['E', 'F', 'G'].map(c => get(`W2!${c}${r}`).value).join('/')
     if (net.value) {
-      issues.push({ id: 'ocr-net', cell: `W2!E${r}`, ref: `${s.ticket}.net`, title: `${s.date} 磅單淨重與總重減空重不符`,
-        detail: `讀到的淨重是 ${formatValue(wp.cells.get(`W2!E${r}`)!)}，總重減空重是 ${formatValue(wp.cells.get(`W2!F${r}`)!)}。手寫字跡辨識可信度偏低，請對照影像確認。` })
+      add('ticket-net', `W2!E${r}`, key, `${s.date} 磅單淨重與總重減空重不符`,
+        `淨重是 ${text(`W2!E${r}`)}，總重減空重是 ${text(`W2!F${r}`)}${inv.value ? `，發票重量是 ${text(`W2!G${r}`)}` : ''}。請對照影像確認。`, `${s.ticket}.net`)
     } else if (inv.value) {
-      issues.push({ id: 'invoice-diff', cell: `W2!I${r}`, ref: `${s.invoice}.qty`, title: `${s.date} 磅單與發票重量相差 ${Math.abs(inv.value).toLocaleString('en-US')} kg`,
-        detail: `磅單 ${formatValue(wp.cells.get(`W2!E${r}`)!)}，發票 ${formatValue(wp.cells.get(`W2!G${r}`)!)}。兩份單據影像都清楚，差異來自單據本身，請記錄原因。` })
+      add('invoice-diff', `W2!I${r}`, key, `${s.date} 磅單與發票重量相差 ${Math.abs(inv.value).toLocaleString('en-US')} kg`,
+        `磅單 ${text(`W2!E${r}`)}，發票 ${text(`W2!G${r}`)}。請對照影像；如果單據本身就不同，請記錄原因。`, `${s.invoice}.qty`)
     }
-  }
+  })
   for (const m of MONTHS) {
-    const c = wp.cells.get(`W1!H${m + 1}`)!
-    if (c.value === null) issues.push({ id: 'count-missing', cell: c.id, title: `${m} 月庫存盤點表未收到`,
-      detail: `${m} 月實際盤點與盤點差異留空，標示「待補證」。系統不會用帳列數代替。` })
+    const r = m + 1
+    const differ = (a: string, b: string, title: string, la: string, lb: string, ref?: string) => {
+      const x = get(a), y = get(b)
+      if (x.value !== null && y.value !== null && x.value !== y.value) add('mismatch', a, `${x.value}/${y.value}`, title, `${la} ${text(a)}，${lb} ${text(b)}。請對照影像確認。`, ref)
+    }
+    differ(`W1!F${r}`, `W1!E${r}`, `${m} 月期末庫存與月報不符`, '月報', '重算', `monthly-${m}.closing`)
+    if (m > 1) differ(`W1!B${r}`, `W1!E${r - 1}`, `${m} 月期初與 ${m - 1} 月期末不符`, '本月期初', '上月期末', `monthly-${m}.opening`)
+    differ(`W4!C${r}`, `W4!B${r}`, `${m} 月證明單處理量與月報不符`, '證明單', '月報', `cert-${m}.processed`)
+    differ(`W4!H${r}`, `W4!G${r}`, `${m} 月核發認證量與重算不符`, '核發', '重算', `cert-${m}.net`)
+    if (get(`W1!H${r}`).value === null) add('count-missing', `W1!H${r}`, '', `${m} 月庫存盤點表未收到`,
+      `${m} 月實際盤點與盤點差異留空，標示「待補證」。系統不會用帳列數代替。`)
   }
   return issues
 }

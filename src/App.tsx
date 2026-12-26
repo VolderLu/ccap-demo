@@ -11,7 +11,7 @@ import { Log } from './pages/Log.tsx'
 import { Security } from './pages/Security.tsx'
 import { Assistant } from './Assistant.tsx'
 
-const KEY = 'ccap-demo-v1'
+const KEY = 'ccap-demo-v2'
 const load = (): State => {
   try { return { ...initial, ...JSON.parse(sessionStorage.getItem(KEY) ?? '{}') } } catch { return initial }
 }

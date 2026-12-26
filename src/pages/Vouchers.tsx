@@ -3,7 +3,7 @@ import { KIND_LABEL, LOW_CONFIDENCE, VOUCHERS, VOUCHER_BY_ID, type DocKind } fro
 import { go, useApp } from '../ctx.ts'
 import { cellsUsing, formatValue } from '../engine.ts'
 import { VoucherDoc } from '../VoucherDoc.tsx'
-import { CorrectForm } from '../CorrectForm.tsx'
+import { FieldEditor } from '../FieldEditor.tsx'
 
 export function Vouchers({ arg }: { arg?: string }) {
   const { s, wp, ready } = useApp()
@@ -33,7 +33,7 @@ export function Vouchers({ arg }: { arg?: string }) {
       </aside>
       <section className="v-doc" aria-label="憑證影像">
         <VoucherDoc voucher={v} active={active} showBoxes={ready} onField={k => go('vouchers', `${v.id}.${k}`)} />
-        <p className="muted">{v.file} 第 {v.page} 頁。原檔已鎖定，更正只會記在辨識結果，不會改動影像。</p>
+        <p className="muted">{v.file} 第 {v.page} 頁。原檔已鎖定，更正只記在辨識結果，不會改動影像。</p>
       </section>
       <aside className="sheet v-fields" aria-label="辨識結果">
         <h2>辨識結果</h2>
@@ -47,10 +47,10 @@ export function Vouchers({ arg }: { arg?: string }) {
                 return (
                   <li key={f.key} className={active === f.key ? 'on' : ''}>
                     <button onClick={() => go('vouchers', ref)} aria-pressed={active === f.key}>
-                      <span>{f.label}<small className={low ? 'red' : ''}>{fixed ? '稽核員已確認' : `可信度 ${Math.round(f.confidence * 100)}%${low ? '，請確認' : ''}`}</small></span>
+                      <span>{f.label}<small className={low ? 'red' : ''}>{fixed ? '稽核員已處理' : `可信度 ${Math.round(f.confidence * 100)}%${low ? '，請確認' : ''}`}</small></span>
                       <b>{(s.overrides[ref] ?? f.ocr).toLocaleString('en-US')} <small>{f.unit}</small></b>
                     </button>
-                    {low && <CorrectForm refId={ref} />}
+                    <FieldEditor key={`${ref}-${s.version}`} refId={ref} />
                   </li>
                 )
               })}

@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useApp, go } from '../ctx.ts'
 import { Empty } from '../bits.tsx'
-import { CorrectForm } from '../CorrectForm.tsx'
-import { readField, type Issue } from '../engine.ts'
+import { FieldEditor } from '../FieldEditor.tsx'
+import { LOW_CONFIDENCE } from '../data.ts'
+import { readField, type Issue, type IssueKind } from '../engine.ts'
 import { VoucherDoc } from '../VoucherDoc.tsx'
 
-const SUGGEST: Record<string, string[]> = {
+const SUGGEST: Record<IssueKind, string[]> = {
+  'ticket-net': ['單據本身計算有誤，已請廠商確認', '保留單據數值，列入報告差異說明'],
+  mismatch: ['單據本身不一致，已請廠商確認', '保留兩個數值，列入報告差異說明'],
   'invoice-diff': ['發票數字誤植，已請廠商確認並更正', '保留兩個數值，列入報告差異說明'],
   'count-missing': ['已通知廠商補件，報告標示待補證', '改以現場盤點紀錄替代，待會計師同意'],
 }
@@ -14,15 +17,18 @@ function IssueCard({ issue }: { issue: Issue }) {
   const { s, dispatch } = useApp()
   const [text, setText] = useState('')
   const hit = issue.ref ? readField(issue.ref, s.overrides) : null
+  // 辨識可信度低的欄位要先看影像確認，才能改用文字說明
+  const mustConfirm = hit && hit.field.confidence < LOW_CONFIDENCE && !(issue.ref! in s.overrides)
   return (
     <li className="issue">
       <h3>{issue.title}</h3>
       <p>{issue.detail}</p>
       {hit && <div className="crop"><VoucherDoc voucher={hit.voucher} active={hit.field.key} crop /></div>}
       <button className="link" onClick={() => go('trace', issue.cell)}>在勾稽頁查看</button>
-      {issue.id === 'ocr-net' ? <CorrectForm refId={issue.ref!} /> : s.role === '稽核員' ? (
+      {hit && <FieldEditor key={`${issue.ref}-${s.version}`} refId={issue.ref!} />}
+      {mustConfirm ? null : s.role === '稽核員' ? (
         <form onSubmit={e => { e.preventDefault(); dispatch({ type: 'note', issue: issue.id, text, title: issue.title }) }}>
-          <div className="chips">{SUGGEST[issue.id].map(t => <button type="button" key={t} aria-pressed={text === t} onClick={() => setText(t)}>{t}</button>)}</div>
+          <div className="chips">{SUGGEST[issue.kind].map(t => <button type="button" key={t} aria-pressed={text === t} onClick={() => setText(t)}>{t}</button>)}</div>
           <label>處理方式<input value={text} onChange={e => setText(e.target.value)} placeholder="選用上方文字，或自行填寫" /></label>
           <button className="btn" disabled={!text.trim()}>記錄處理方式</button>
         </form>
@@ -47,7 +53,7 @@ export function Review() {
         {(corrected.length > 0 || noted.length > 0) && <>
           <h2>已處理</h2>
           <ul className="handled">
-            {corrected.map(([ref, v]) => { const h = readField(ref, s.overrides)!; return <li key={ref}><b>{h.voucher.title}{h.field.label}</b>由 {h.field.ocr.toLocaleString('en-US')} 確認為 {v.toLocaleString('en-US')}</li> })}
+            {corrected.map(([ref, v]) => { const h = readField(ref, s.overrides)!; return <li key={ref}><b>{h.voucher.title}{h.field.label}</b>{v === h.field.ocr ? '確認為 ' : `${h.field.ocr.toLocaleString('en-US')} 更正為 `}{v.toLocaleString('en-US')}，原因：{s.reasons[ref]}</li> })}
             {noted.map(i => <li key={i.id}><b>{i.title}</b>{s.notes[i.id]}</li>)}
           </ul>
         </>}

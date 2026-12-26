@@ -66,17 +66,17 @@ export async function buildXlsx(wp: Workpaper, s: State): Promise<ArrayBuffer> {
   table('例外與處理', ['例外', '說明', '底稿位置', '處理方式'], [
     ...Object.entries(s.overrides).map(([ref, v]) => {
       const h = readField(ref, s.overrides)!
-      return [`${h.voucher.title}${h.field.label}更正`, `辨識值 ${h.field.ocr.toLocaleString('en-US')}，確認為 ${v.toLocaleString('en-US')}`, '', '稽核員已確認']
+      return [`${h.voucher.title}${h.field.label}更正`, `辨識值 ${h.field.ocr.toLocaleString('en-US')}，採用 ${v.toLocaleString('en-US')}`, '', `稽核員已處理，原因：${s.reasons[ref]}`]
     }),
     ...issues.map(i => [i.title, i.detail, `${names.get(i.cell.split('!')[0])} ${i.cell.split('!')[1]}`, s.notes[i.id] ?? '尚未處理']),
   ], [34, 60, 18, 40])
 
   const index = [...wp.cells.values()].filter(c => c.label).flatMap(c => traceSources(wp, c.id).map(ref => {
     const h = readField(ref, s.overrides)!
-    return [names.get(c.sheet)!, c.addr, c.label, c.formula ? '計算' : '直接取自憑證', h.voucher.file, h.voucher.page, h.voucher.no, h.field.label, h.value]
+    return [names.get(c.sheet)!, c.addr, c.label, c.formula ? '計算' : '直接取自憑證', h.voucher.file, h.voucher.page, h.voucher.no, h.field.label, h.field.ocr, h.value, s.reasons[ref] ?? '']
   }))
-  table('來源索引', ['工作表', '儲存格', '項目', '取得方式', '憑證檔名', '頁碼', '單號', '憑證欄位', '採用數值'], index,
-    [16, 9, 26, 14, 22, 7, 14, 18, 14]).autoFilter = `A1:I${index.length + 1}`
+  table('來源索引', ['工作表', '儲存格', '項目', '取得方式', '憑證檔名', '頁碼', '單號', '憑證欄位', '辨識值', '採用數值', '更正原因'], index,
+    [16, 9, 26, 14, 22, 7, 14, 18, 12, 12, 26]).autoFilter = `A1:K${index.length + 1}`
 
   return await book.xlsx.writeBuffer() as ArrayBuffer
 }
